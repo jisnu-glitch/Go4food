@@ -1,6 +1,7 @@
 const express= require('express')
 const dotenv= require('dotenv')
 const cors= require('cors')
+const path= require('path')
 const connectDB= require('./config/db')
 
 dotenv.config();
@@ -16,7 +17,8 @@ app.use("/api/orders", require("./routes/orderRoutes"));
 app.use("/api/uploads", express.static('uploads'))
 app.use('/api/cart',require('./routes/cartRoutes'))
 app.use('/api/users',require('./routes/userRoutes'))
-app.use('/api/ai', require('./routes/aiRoutes'))
+app.use('/api/menu-import', require('./routes/menuImportRoutes'))
+app.use('/temp_uploads', express.static(path.join(__dirname, 'temp_uploads')))
 
 const PORT = process.env.PORT || 5000
 
