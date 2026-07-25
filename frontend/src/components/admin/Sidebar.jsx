@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LayoutDashboard, Utensils, ClipboardList, Users, Menu, X } from 'lucide-react';
+import { LayoutDashboard, Utensils, ClipboardList, Users, Menu, X, Wand2 } from 'lucide-react';
 import LogoutButton from '../LogoutButton';
 
 const Sidebar = ({ activeTab, setActiveTab }) => {
@@ -8,6 +8,7 @@ const Sidebar = ({ activeTab, setActiveTab }) => {
   const menuItems = [
     { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
     { id: 'add-food', label: 'Add Food', icon: <Utensils size={20} /> },
+    { id: 'ai-import', label: 'AI Import', icon: <Wand2 size={20} /> },
     { id: 'orders', label: 'Orders', icon: <ClipboardList size={20} /> },
     { id: 'users', label: 'Users', icon: <Users size={20} /> },
   ];

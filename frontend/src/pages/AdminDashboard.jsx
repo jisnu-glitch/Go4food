@@ -3,6 +3,7 @@ import Sidebar from '../components/admin/Sidebar';
 import AddFood from '../components/admin/AddFood';
 import OrdersTable from '../components/admin/OrdersTable';
 import UsersTable from '../components/admin/UsersTable';
+import AiImportMenu from '../components/admin/AiImportMenu';
 
 const AdminDashboard = () => {
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -16,6 +17,8 @@ const AdminDashboard = () => {
     switch (activeTab) {
       case 'add-food':
         return <div className={contentClasses}><AddFood /></div>;
+      case 'ai-import':
+        return <div className={contentClasses}><AiImportMenu /></div>;
       case 'orders':
         return <div className={contentClasses}><OrdersTable /></div>;
       case 'users':
