@@ -24,7 +24,20 @@ const foodItemSchema = new mongoose.Schema({
     },
     image:{
         type:String,
-        
+    },
+    importedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User'
+    },
+    importedAt: {
+        type: Date
+    },
+    menuImportId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'MenuImport'
+    },
+    imageGenerationStatus: {
+        type: String
     }
 
     

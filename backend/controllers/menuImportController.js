@@ -1,5 +1,5 @@
 const { processUploadedFile } = require("../services/menuImportService");
-const { executeExtractionWorkflow, generateImagesForImport, generateImageForSingleItem } = require("../services/menuImportOrchestrator");
+const { executeExtractionWorkflow, generateImagesForImport, generateImageForSingleItem, completeImportWorkflow } = require("../services/menuImportOrchestrator");
 
 const uploadMenu = async (req, res) => {
     try {
@@ -79,9 +79,43 @@ const regenerateSingleImage = async (req, res) => {
     }
 };
 
+const confirmMenuImport = async (req, res) => {
+    try {
+        const { menuImportId } = req.params;
+        const { items, duplicateStrategy } = req.body;
+
+        if (!menuImportId) {
+            return res.status(400).json({ message: "menuImportId is required." });
+        }
+        if (!items || !Array.isArray(items)) {
+            return res.status(400).json({ message: "items array is required in the body." });
+        }
+
+        const summary = await completeImportWorkflow(
+            menuImportId,
+            items,
+            duplicateStrategy || 'skip',
+            req.user._id
+        );
+
+        res.status(200).json({
+            message: summary.message,
+            imported: summary.imported,
+            updated: summary.updated,
+            skipped: summary.skipped,
+            failed: summary.failed,
+            foodItems: summary.foodItems
+        });
+    } catch (error) {
+        console.error("Error confirming menu import:", error);
+        res.status(500).json({ message: error.message || "Server error during import confirmation." });
+    }
+};
+
 module.exports = {
     uploadMenu,
     extractMenu,
     generateImages,
-    regenerateSingleImage
+    regenerateSingleImage,
+    confirmMenuImport
 };

@@ -1,3 +1,5 @@
+const mongoose = require("mongoose");
+const FoodItem = require("../models/FoodItem");
 const { getMenuImportById, updateMenuImportStatus } = require("./menuImportService");
 const { extractMenuFromImages } = require("./visionService");
 const { validateAndMergeItems } = require("./menuExtractionService");
@@ -221,8 +223,167 @@ const generateImageForSingleItem = async (menuImportId, itemIndex) => {
     }
 };
 
+const completeImportWorkflow = async (menuImportId, finalItems, duplicateStrategy, userId) => {
+    // 1. Fetch import session
+    const menuImport = await getMenuImportById(menuImportId);
+    if (!menuImport) throw new Error("MenuImport not found");
+
+    const allowedSourceStatuses = ['REVIEW_READY', 'IMPORTING', 'FAILED'];
+    if (!allowedSourceStatuses.includes(menuImport.status)) {
+        throw new Error(`Cannot confirm import unless status is REVIEW_READY. Current status: ${menuImport.status}`);
+    }
+
+    // 2. Set status to IMPORTING
+    await updateMenuImportStatus(menuImportId, 'IMPORTING', menuImport.parsedItems);
+
+    let importedCount = 0;
+    let updatedCount = 0;
+    let skippedCount = 0;
+    let failedCount = 0;
+    const foodItemsCreated = [];
+
+    // Helper to normalize food name (lowercase, trim, strip special chars)
+    const normalizeFoodName = (name) => {
+        return (name || '').toLowerCase().trim().replace(/[^a-z0-9]/g, '');
+    };
+
+    // Helper to validate Cloudinary URL
+    const isValidCloudinaryUrl = (url) => {
+        return typeof url === 'string' && url.startsWith('https://res.cloudinary.com/');
+    };
+
+    // Step A: Parse and Validate each row individually
+    const validItemsToProcess = [];
+    const itemsWithFailureMark = [];
+
+    for (const rawItem of finalItems) {
+        const name = (rawItem.name || '').trim();
+        const price = parseFloat(rawItem.price);
+        const category = (rawItem.category || '').trim();
+        const description = (rawItem.description || '').trim();
+        let image = rawItem.image;
+        let imageStatus = rawItem.imageStatus;
+
+        // Validation checks
+        if (!name || isNaN(price) || price <= 0 || !category || !description) {
+            failedCount++;
+            itemsWithFailureMark.push({
+                ...rawItem,
+                image: null,
+                imageStatus: 'FAILED'
+            });
+            continue;
+        }
+
+        // Image validation: Must be Cloudinary, otherwise set to null
+        if (!isValidCloudinaryUrl(image)) {
+            image = null;
+            imageStatus = 'FAILED';
+        }
+
+        const validatedItem = {
+            name,
+            price,
+            category,
+            description,
+            image,
+            imageStatus
+        };
+
+        validItemsToProcess.push(validatedItem);
+        
+        // Track the updated schema items to store back in the import session document
+        itemsWithFailureMark.push({
+            ...rawItem,
+            image,
+            imageStatus
+        });
+    }
+
+    // Step B: Start MongoDB Transaction Session for database insertions/updates
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
+    try {
+        // Fetch all existing FoodItems to compare normalized names inside the transaction
+        const existingFoodItems = await FoodItem.find({}, null, { session });
+        const existingNormalizedMap = new Map();
+        existingFoodItems.forEach(item => {
+            existingNormalizedMap.set(normalizeFoodName(item.name), item);
+        });
+
+        // We will process operations inside the transaction
+        for (const item of validItemsToProcess) {
+            const normName = normalizeFoodName(item.name);
+            
+            // Build item document with audit metadata
+            const itemData = {
+                name: item.name,
+                price: item.price,
+                category: item.category,
+                description: item.description,
+                image: item.image,
+                availability: "In stock",
+                importedBy: userId,
+                importedAt: new Date(),
+                menuImportId: menuImportId,
+                imageGenerationStatus: item.imageStatus
+            };
+
+            if (existingNormalizedMap.has(normName)) {
+                const existingDoc = existingNormalizedMap.get(normName);
+                if (duplicateStrategy === 'update') {
+                    // Update existing
+                    const updatedDoc = await FoodItem.findByIdAndUpdate(
+                        existingDoc._id,
+                        itemData,
+                        { new: true, session }
+                    );
+                    foodItemsCreated.push(updatedDoc);
+                    updatedCount++;
+                } else {
+                    // Skip
+                    skippedCount++;
+                }
+            } else {
+                // Insert new
+                const createdDoc = await FoodItem.create([itemData], { session });
+                foodItemsCreated.push(createdDoc[0]);
+                importedCount++;
+            }
+        }
+
+        // Commit transaction
+        await session.commitTransaction();
+        session.endSession();
+
+        // Update status to COMPLETED
+        await updateMenuImportStatus(menuImportId, 'COMPLETED', itemsWithFailureMark);
+
+        return {
+            message: `Import completed. ${importedCount} imported, ${updatedCount} updated, ${skippedCount} skipped, ${failedCount} failed.`,
+            imported: importedCount,
+            updated: updatedCount,
+            skipped: skippedCount,
+            failed: failedCount,
+            foodItems: foodItemsCreated
+        };
+
+    } catch (transactionError) {
+        // Rollback transaction on system/DB errors
+        console.error("System error during database import transaction, rolling back:", transactionError);
+        await session.abortTransaction();
+        session.endSession();
+
+        // Update session status to FAILED
+        await updateMenuImportStatus(menuImportId, 'FAILED', menuImport.parsedItems);
+        throw new Error(`Database transaction failed: ${transactionError.message}`);
+    }
+};
+
 module.exports = {
     executeExtractionWorkflow,
     generateImagesForImport,
-    generateImageForSingleItem
+    generateImageForSingleItem,
+    completeImportWorkflow
 };

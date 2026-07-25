@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { uploadMenu, extractMenu, generateImages, regenerateSingleImage } = require("../controllers/menuImportController");
+const { uploadMenu, extractMenu, generateImages, regenerateSingleImage, confirmMenuImport } = require("../controllers/menuImportController");
 const { protect } = require("../middleware/authMiddleware");
 const uploadTemp = require("../middleware/uploadTemp");
 
@@ -31,5 +31,8 @@ router.post("/:menuImportId/generate-images", protect, isAdmin, generateImages);
 
 // Route for single image regeneration
 router.post("/:menuImportId/items/:itemIndex/generate-image", protect, isAdmin, regenerateSingleImage);
+
+// Route for final import confirmation
+router.post("/:menuImportId/confirm", protect, isAdmin, confirmMenuImport);
 
 module.exports = router;

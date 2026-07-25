@@ -16,6 +16,9 @@ const AiImportMenu = () => {
   const [generatingImages, setGeneratingImages] = useState(false);
   const [regeneratingIndex, setRegeneratingIndex] = useState(null);
   const [generatingIndexes, setGeneratingIndexes] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [importSummary, setImportSummary] = useState(null);
+  const [showStrategyModal, setShowStrategyModal] = useState(false);
   const baseUrl = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000';
   
   const fileInputRef = useRef(null);
@@ -83,6 +86,8 @@ const AiImportMenu = () => {
     setUploadSuccess(false);
     setExtractedItems([]);
     setGeneratingIndexes([]);
+    setImportSummary(null);
+    setShowStrategyModal(false);
     setError('');
     if (fileInputRef.current) {
         fileInputRef.current.value = '';
@@ -191,6 +196,29 @@ const AiImportMenu = () => {
     setExtractedItems(updatedItems);
   };
 
+  const handleConfirmImport = async (duplicateStrategy = 'skip') => {
+    if (!session || !session._id || saving) return;
+    
+    setSaving(true);
+    setError('');
+    setSession(prev => ({ ...prev, status: 'IMPORTING' }));
+
+    try {
+        const response = await api.post(`/menu-import/${session._id}/confirm`, {
+            items: extractedItems,
+            duplicateStrategy
+        });
+        setImportSummary(response.data);
+        setSession(prev => ({ ...prev, status: 'COMPLETED' }));
+    } catch (err) {
+        setError(err.response?.data?.message || err.message || 'Failed to confirm import');
+        setSession(prev => ({ ...prev, status: 'REVIEW_READY' }));
+    } finally {
+        setSaving(false);
+        setShowStrategyModal(false);
+    }
+  };
+
   return (
     <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-[#DDEB9D] max-w-4xl mx-auto">
       <div className="flex items-center gap-4 mb-8 border-b pb-6 border-gray-100">
@@ -234,6 +262,12 @@ const AiImportMenu = () => {
               generatingIndexes={generatingIndexes}
               handleGenerateImages={handleGenerateImages}
               handleRegenerateSingle={handleRegenerateSingle}
+              saving={saving}
+              importSummary={importSummary}
+              showStrategyModal={showStrategyModal}
+              setShowStrategyModal={setShowStrategyModal}
+              handleConfirmImport={handleConfirmImport}
+              onStartOver={removeFile}
             />
           )}
         </>
