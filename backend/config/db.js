@@ -5,8 +5,7 @@ const connectDB = async ()=>{
     }
 
     if (!process.env.MONGO_URI) {
-        console.error("MONGO_URI is not defined in the environment variables.");
-        return;
+        throw new Error("MONGO_URI is not defined in the environment variables.");
     }
 
     // Safely log the connection string for debugging (masks the password)
@@ -21,6 +20,7 @@ const connectDB = async ()=>{
     }
     catch(err){
         console.error('DB connection error:', err);
+        throw err;
     }
 }
 

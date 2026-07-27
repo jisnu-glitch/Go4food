@@ -11,6 +11,21 @@ connectDB()
 const app= express()
 app.use(express.json())
 app.use(cors())
+
+// Await database connection before processing any requests in serverless environment
+app.use(async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    console.error('Database connection middleware error:', err);
+    res.status(500).json({ 
+      message: "Database connection failed", 
+      error: err.message 
+    });
+  }
+});
+
 app.use('/api/auth',require('./routes/authRoutes'))
 app.use("/api/foods", require("./routes/foodRoutes"));
 app.use("/api/orders", require("./routes/orderRoutes"));
