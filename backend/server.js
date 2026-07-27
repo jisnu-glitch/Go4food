@@ -33,7 +33,10 @@ app.use("/api/uploads", express.static('uploads'))
 app.use('/api/cart',require('./routes/cartRoutes'))
 app.use('/api/users',require('./routes/userRoutes'))
 app.use('/api/menu-import', require('./routes/menuImportRoutes'))
-app.use('/temp_uploads', express.static(path.join(__dirname, 'temp_uploads')))
+const getTempDir = () => {
+  return process.env.VERCEL ? "/tmp" : path.join(__dirname, "temp_uploads");
+};
+app.use('/temp_uploads', express.static(getTempDir()))
 
 const PORT = process.env.PORT || 5000
 

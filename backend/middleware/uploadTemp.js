@@ -1,9 +1,13 @@
 const multer = require("multer");
 const path = require("path");
 
+const getTempDir = () => {
+    return process.env.VERCEL ? "/tmp" : path.join(__dirname, "..", "temp_uploads");
+};
+
 const storage = multer.diskStorage({
     destination: function (req, file, cb) {
-        cb(null, "temp_uploads/");
+        cb(null, getTempDir());
     },
     filename: function (req, file, cb) {
         const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);

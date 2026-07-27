@@ -35,13 +35,16 @@ Respond ONLY with valid JSON. Do not include markdown code blocks or explanation
 
     const content = [];
 
+    const getTempDir = () => {
+        return process.env.VERCEL ? "/tmp" : path.join(__dirname, "..", "temp_uploads");
+    };
+
     // Convert images to base64 and append to content
     for (const imgPath of imagePaths) {
         try {
             // imgPath is usually '/temp_uploads/filename.jpg'
-            // We need to resolve it relative to the backend root.
-            const cleanPath = imgPath.startsWith('/') ? imgPath.substring(1) : imgPath;
-            const fullPath = path.join(__dirname, '..', cleanPath);
+            const filename = path.basename(imgPath);
+            const fullPath = path.join(getTempDir(), filename);
             
             const imageBuffer = await fs.readFile(fullPath);
             const base64Image = imageBuffer.toString('base64');
