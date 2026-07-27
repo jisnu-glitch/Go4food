@@ -1,4 +1,4 @@
-const { v4: uuidv4 } = require("uuid");
+const crypto = require("crypto");
 const path = require("path");
 const MenuImport = require("../models/MenuImport");
 
@@ -12,7 +12,7 @@ const convertPdfToImages = async (pdfPath) => {
 };
 
 const processUploadedFile = async (file) => {
-    const sessionId = uuidv4();
+    const sessionId = crypto.randomUUID();
     let pages = [];
 
     // Basic corrupted file check based on size
