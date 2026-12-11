@@ -19,6 +19,9 @@ const DemoMenuImport = () => {
   const [error, setError] = useState('');
   const [extractedItems, setExtractedItems] = useState([]);
   const [truncated, setTruncated] = useState(false);
+  const [generatingImages, setGeneratingImages] = useState(false);
+  const [generatingIndexes, setGeneratingIndexes] = useState([]);
+  const [regeneratingIndex, setRegeneratingIndex] = useState(null);
 
   const getErrorMessage = (err, fallback) => {
     return err.response?.data?.message || err.message || fallback;
@@ -99,6 +102,84 @@ const DemoMenuImport = () => {
     }
   };
 
+  const requestImageForIndex = async (index) => {
+    const response = await API.post(`/demo/menu-import/${session._id}/items/${index}/generate-image`);
+    const updatedItem = response.data.item;
+
+    setExtractedItems((prevItems) => {
+      const updated = [...prevItems];
+      updated[index] = updatedItem;
+      return updated;
+    });
+
+    return updatedItem;
+  };
+
+  const handleGenerateImages = async () => {
+    if (!session?._id || generatingImages) return;
+
+    const indexesToGenerate = extractedItems
+      .map((item, index) => ({ item, index }))
+      .filter(({ item }) => item.imageStatus !== 'SUCCESS')
+      .map(({ index }) => index);
+
+    if (indexesToGenerate.length === 0) return;
+
+    setGeneratingImages(true);
+    setGeneratingIndexes(indexesToGenerate);
+    setError('');
+
+    // Generate images with a small parallel limit, one request per item, so
+    // each call stays short on serverless deployments.
+    const limit = 4;
+    const queue = [...indexesToGenerate];
+    let firstError = null;
+
+    const processNext = async () => {
+      if (queue.length === 0) return;
+      const idx = queue.shift();
+
+      try {
+        await requestImageForIndex(idx);
+      } catch (err) {
+        if (!firstError) firstError = err;
+      } finally {
+        setGeneratingIndexes((prev) => prev.filter((i) => i !== idx));
+        await processNext();
+      }
+    };
+
+    const workers = [];
+    for (let i = 0; i < Math.min(limit, queue.length); i += 1) {
+      workers.push(processNext());
+    }
+
+    try {
+      await Promise.all(workers);
+    } finally {
+      setGeneratingImages(false);
+      setGeneratingIndexes([]);
+      if (firstError) {
+        setError(getErrorMessage(firstError, 'Some images could not be generated. Please try again.'));
+      }
+    }
+  };
+
+  const handleRegenerateImage = async (index) => {
+    if (!session?._id || regeneratingIndex !== null || generatingImages) return;
+
+    setRegeneratingIndex(index);
+    setError('');
+
+    try {
+      await requestImageForIndex(index);
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to regenerate image'));
+    } finally {
+      setRegeneratingIndex(null);
+    }
+  };
+
   const resetDemo = async () => {
     if (session?._id) {
       try {
@@ -113,6 +194,9 @@ const DemoMenuImport = () => {
     setSession(null);
     setExtractedItems([]);
     setTruncated(false);
+    setGeneratingImages(false);
+    setGeneratingIndexes([]);
+    setRegeneratingIndex(null);
     setError('');
 
     if (fileInputRef.current) {
@@ -148,7 +232,7 @@ const DemoMenuImport = () => {
               </h1>
               <p className="text-gray-500 mt-1">
                 Upload a menu photo or PDF and watch the same AI pipeline used in the admin import
-                turn it into structured menu items.
+                turn it into structured menu items and AI food images.
               </p>
             </div>
           </div>
@@ -195,6 +279,11 @@ const DemoMenuImport = () => {
                   items={extractedItems}
                   truncated={truncated}
                   onStartOver={resetDemo}
+                  generatingImages={generatingImages}
+                  generatingIndexes={generatingIndexes}
+                  regeneratingIndex={regeneratingIndex}
+                  onGenerateImages={handleGenerateImages}
+                  onRegenerate={handleRegenerateImage}
                 />
               )}
             </>

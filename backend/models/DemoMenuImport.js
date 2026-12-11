@@ -7,7 +7,16 @@ const demoParsedItemSchema = new mongoose.Schema(
         name: { type: String },
         price: { type: Number },
         category: { type: String },
-        description: { type: String }
+        description: { type: String },
+        image: { type: String, default: null },
+        imagePrompt: { type: String, default: null },
+        imageProvider: { type: String, default: null },
+        generatedAt: { type: Date, default: null },
+        imageStatus: {
+            type: String,
+            enum: ['PENDING', 'SUCCESS', 'FAILED'],
+            default: 'PENDING'
+        }
     },
     { _id: false }
 );
@@ -36,7 +45,7 @@ const demoMenuImportSchema = new mongoose.Schema(
         }],
         status: {
             type: String,
-            enum: ['UPLOADED', 'PROCESSING', 'EXTRACTED', 'FAILED'],
+            enum: ['UPLOADED', 'PROCESSING', 'EXTRACTED', 'GENERATING_IMAGES', 'REVIEW_READY', 'FAILED'],
             default: 'UPLOADED'
         },
         parsedItems: [demoParsedItemSchema],

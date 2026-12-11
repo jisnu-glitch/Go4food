@@ -4,6 +4,7 @@ const router = express.Router();
 const {
     uploadDemoMenu,
     extractDemoMenu,
+    generateDemoImage,
     deleteDemoMenu
 } = require('../controllers/demoMenuImportController');
 const uploadTemp = require('../middleware/uploadTemp');
@@ -26,6 +27,13 @@ router.post(
 
 // Public demo extraction (no auth, only touches DemoMenuImport documents).
 router.post('/:menuImportId/extract', demoRateLimit('extract'), extractDemoMenu);
+
+// Public demo image generation for a single extracted item (no auth).
+router.post(
+    '/:menuImportId/items/:itemIndex/generate-image',
+    demoRateLimit('image'),
+    generateDemoImage
+);
 
 // Cleanup when the visitor starts over. Only deletes demo sessions/files.
 router.delete('/:menuImportId', demoRateLimit('delete'), deleteDemoMenu);
