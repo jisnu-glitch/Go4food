@@ -1,5 +1,5 @@
 import React from 'react';
-import { Database, ShieldCheck, RotateCcw, Wand2, ImageOff } from 'lucide-react';
+import { Database, ShieldCheck, RotateCcw, Wand2, ImageOff, AlertTriangle } from 'lucide-react';
 
 const formatPrice = (price) => {
   const numeric = Number(price);
@@ -104,6 +104,16 @@ const DemoExtractedItems = ({
             ))}
           </tbody>
         </table>
+      </div>
+
+      <div className="mt-4 flex items-start gap-3 text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+        <AlertTriangle size={18} className="flex-shrink-0 mt-0.5 text-amber-500" />
+        <p className="text-sm">
+          <span className="font-bold">About AI images:</span> this demo uses a free image model with
+          strict rate limits (roughly one image every 45 seconds) that is often busy. So some images
+          may fail to generate, show an “Image Failed” placeholder, look different from the actual
+          dish, or include a small model watermark. You can retry any failed image.
+        </p>
       </div>
 
       <div className="mt-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
