@@ -6,6 +6,7 @@ const mongoose = require('mongoose');
 const DemoMenuImport = require('../models/DemoMenuImport');
 const { extractMenuFromImages, extractMenuFromPdf } = require('./visionService');
 const { validateAndMergeItems } = require('./menuExtractionService');
+const { generateAndUploadFoodImage } = require('./imageGenerationService');
 
 const getTempDir = () => {
     return process.env.VERCEL ? "/tmp" : path.join(__dirname, "..", "temp_uploads");
@@ -13,6 +14,7 @@ const getTempDir = () => {
 
 const getMaxPages = () => parseInt(process.env.DEMO_MAX_PAGES || '5', 10);
 const getMaxItems = () => parseInt(process.env.DEMO_MAX_ITEMS || '100', 10);
+const getMaxImages = () => parseInt(process.env.DEMO_MAX_IMAGES || '10', 10);
 
 const createHttpError = (statusCode, message) => {
     const error = new Error(message);
@@ -117,6 +119,91 @@ const executeDemoExtraction = async (menuImportId) => {
     }
 };
 
+const generateDemoImageForItem = async (menuImportId, itemIndex) => {
+    if (!mongoose.Types.ObjectId.isValid(menuImportId)) {
+        throw createHttpError(400, 'Invalid demo session id.');
+    }
+
+    const index = Number(itemIndex);
+    if (!Number.isInteger(index) || index < 0) {
+        throw createHttpError(400, 'Invalid item index.');
+    }
+
+    const menuImport = await DemoMenuImport.findById(menuImportId);
+
+    if (!menuImport) {
+        throw createHttpError(404, 'Demo session not found or expired.');
+    }
+
+    const allowedStatuses = ['EXTRACTED', 'REVIEW_READY', 'GENERATING_IMAGES'];
+    if (!allowedStatuses.includes(menuImport.status)) {
+        throw createHttpError(409, `Cannot generate images. Current status is ${menuImport.status}.`);
+    }
+
+    const items = menuImport.parsedItems || [];
+    const item = items[index];
+
+    if (!item) {
+        throw createHttpError(404, 'Item not found in this demo session.');
+    }
+
+    // Cap the number of generated images per demo menu to keep public costs
+    // bounded. Regenerating an existing image is always allowed.
+    const maxImages = getMaxImages();
+    const successCount = items.filter((entry) => entry.imageStatus === 'SUCCESS').length;
+
+    if (item.imageStatus !== 'SUCCESS' && maxImages > 0 && successCount >= maxImages) {
+        throw createHttpError(429, `This demo can generate up to ${maxImages} images per menu.`);
+    }
+
+    let success = false;
+    let lastError = null;
+    let result = null;
+
+    // Same retry policy as the admin image generation workflow.
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+            result = await generateAndUploadFoodImage(item.name, item.category, item.description);
+            success = true;
+            break;
+        } catch (err) {
+            lastError = err;
+            console.warn(`[Demo image attempt ${attempt}/3] ${item.name}: ${err.message}`);
+        }
+    }
+
+    // Update only this item with a positional $set so parallel generation
+    // requests cannot overwrite each other's array entries.
+    const updateFields = success && result
+        ? {
+            [`parsedItems.${index}.image`]: result.url,
+            [`parsedItems.${index}.imagePrompt`]: result.prompt,
+            [`parsedItems.${index}.imageProvider`]: result.provider,
+            [`parsedItems.${index}.generatedAt`]: result.generatedAt,
+            [`parsedItems.${index}.imageStatus`]: 'SUCCESS'
+        }
+        : {
+            [`parsedItems.${index}.image`]: 'https://placehold.co/500x500?text=Image+Failed',
+            [`parsedItems.${index}.imageStatus`]: 'FAILED'
+        };
+
+    if (!success) {
+        console.error(`Demo image generation failed for ${item.name}:`, lastError);
+    }
+
+    const updatedSession = await DemoMenuImport.findByIdAndUpdate(
+        menuImportId,
+        { $set: { ...updateFields, status: 'REVIEW_READY' } },
+        { new: true }
+    );
+
+    if (!updatedSession) {
+        throw createHttpError(404, 'Demo session not found or expired.');
+    }
+
+    return updatedSession.parsedItems[index];
+};
+
 const deleteDemoSession = async (menuImportId) => {
     if (!mongoose.Types.ObjectId.isValid(menuImportId)) {
         throw createHttpError(400, 'Invalid demo session id.');
@@ -150,5 +237,6 @@ const deleteDemoSession = async (menuImportId) => {
 module.exports = {
     processDemoUpload,
     executeDemoExtraction,
+    generateDemoImageForItem,
     deleteDemoSession
 };

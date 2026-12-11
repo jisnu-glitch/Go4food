@@ -28,17 +28,23 @@ the same AI extraction pipeline used by the admin menu import — no login requi
   never write to `FoodItem` or the admin `MenuImport` collection.
 - **Automatic cleanup**: sessions expire via a 24-hour MongoDB TTL index. Visitors can also
   discard a session, which removes the temporary upload.
-- **Extraction only**: the demo does not generate images, confirm imports, or touch live menu data.
+- **Extraction + AI images**: visitors can extract menu items and generate AI food images for
+  them, but generated images are previews only — nothing is imported into the live menu.
 - **Abuse protection**: public endpoints are rate limited per IP through
-  `DEMO_RATE_LIMIT_MAX` / `DEMO_RATE_LIMIT_WINDOW_MS`, and extractions are capped by
-  `DEMO_MAX_PAGES` / `DEMO_MAX_ITEMS`.
+  `DEMO_RATE_LIMIT_MAX` / `DEMO_RATE_LIMIT_WINDOW_MS`, extractions are capped by
+  `DEMO_MAX_PAGES` / `DEMO_MAX_ITEMS`, and image generation is capped by `DEMO_MAX_IMAGES`.
+
+> Image generation uses the same Pollinations + Cloudinary pipeline as the admin import, so
+> `CLOUDINARY_*` must be configured for it to work. The free Pollinations tier can be slow and
+> rate limited.
 
 Public endpoints:
 
 ```text
-POST   /api/demo/menu-import/upload        # multipart field: menuFile
-POST   /api/demo/menu-import/:id/extract   # run AI extraction
-DELETE /api/demo/menu-import/:id           # discard the demo session + temp file
+POST   /api/demo/menu-import/upload                              # multipart field: menuFile
+POST   /api/demo/menu-import/:id/extract                         # run AI extraction
+POST   /api/demo/menu-import/:id/items/:itemIndex/generate-image # generate/regenerate one AI image
+DELETE /api/demo/menu-import/:id                                 # discard the demo session + temp file
 ```
 
 Existing admin routes under `/api/menu-import` still require authentication and are unchanged.
@@ -108,8 +114,10 @@ go4food: https://go4food.vercel.app
      # Optional: public demo tuning (all have sensible defaults)
      DEMO_RATE_LIMIT_MAX=5
      DEMO_RATE_LIMIT_WINDOW_MS=3600000
+     DEMO_IMAGE_RATE_LIMIT_MAX=20
      DEMO_MAX_PAGES=5
      DEMO_MAX_ITEMS=100
+     DEMO_MAX_IMAGES=10
      DEMO_PDF_ENGINE=cloudflare-ai
      ```
    - Start the development server:

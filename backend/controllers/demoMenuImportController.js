@@ -1,6 +1,7 @@
 const {
     processDemoUpload,
     executeDemoExtraction,
+    generateDemoImageForItem,
     deleteDemoSession
 } = require('../services/demoMenuImportService');
 
@@ -45,6 +46,20 @@ const extractDemoMenu = async (req, res) => {
     }
 };
 
+const generateDemoImage = async (req, res) => {
+    try {
+        const { menuImportId, itemIndex } = req.params;
+        const item = await generateDemoImageForItem(menuImportId, itemIndex);
+
+        res.status(200).json({
+            message: 'Demo image generated successfully',
+            item
+        });
+    } catch (error) {
+        return handleError(res, error, 'Could not generate an image for this item. Please try again.');
+    }
+};
+
 const deleteDemoMenu = async (req, res) => {
     try {
         await deleteDemoSession(req.params.menuImportId);
@@ -57,5 +72,6 @@ const deleteDemoMenu = async (req, res) => {
 module.exports = {
     uploadDemoMenu,
     extractDemoMenu,
+    generateDemoImage,
     deleteDemoMenu
 };

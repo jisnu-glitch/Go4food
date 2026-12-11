@@ -5,7 +5,20 @@
 const buckets = new Map();
 
 const WINDOW_MS = parseInt(process.env.DEMO_RATE_LIMIT_WINDOW_MS || '3600000', 10); // 1 hour
-const MAX_REQUESTS = parseInt(process.env.DEMO_RATE_LIMIT_MAX || '5', 10);
+const DEFAULT_MAX_REQUESTS = parseInt(process.env.DEMO_RATE_LIMIT_MAX || '5', 10);
+
+// Image generation is one request per item, so it needs a higher ceiling than
+// upload/extract to let a visitor try a small menu.
+const ACTION_MAX_REQUESTS = {
+    image: parseInt(process.env.DEMO_IMAGE_RATE_LIMIT_MAX || '20', 10)
+};
+
+const getMaxRequests = (action) => {
+    if (Object.prototype.hasOwnProperty.call(ACTION_MAX_REQUESTS, action)) {
+        return ACTION_MAX_REQUESTS[action];
+    }
+    return DEFAULT_MAX_REQUESTS;
+};
 
 const getClientIp = (req) => {
     const forwarded = req.headers['x-forwarded-for'];
@@ -25,8 +38,10 @@ const removeExpiredBuckets = (now) => {
 };
 
 const demoRateLimit = (action = 'default') => {
+    const maxRequests = getMaxRequests(action);
+
     return (req, res, next) => {
-        if (MAX_REQUESTS <= 0) {
+        if (maxRequests <= 0) {
             return next();
         }
 
@@ -43,11 +58,11 @@ const demoRateLimit = (action = 'default') => {
 
         bucket.count += 1;
 
-        const remaining = Math.max(0, MAX_REQUESTS - bucket.count);
-        res.set('X-RateLimit-Limit', String(MAX_REQUESTS));
+        const remaining = Math.max(0, maxRequests - bucket.count);
+        res.set('X-RateLimit-Limit', String(maxRequests));
         res.set('X-RateLimit-Remaining', String(remaining));
 
-        if (bucket.count > MAX_REQUESTS) {
+        if (bucket.count > maxRequests) {
             const retryAfter = Math.ceil((bucket.resetAt - now) / 1000);
             res.set('Retry-After', String(retryAfter));
             return res.status(429).json({
