@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import SplitText from '../components/react-bits/SplitText'; 
 import FadeContent from '../components/react-bits/FadeContent'; 
@@ -78,16 +78,26 @@ const MainPage = () => {
               Discover flavors delivered in under 30 minutes.
             </p>
 
-            <button 
-              onClick={() => navigate('/login')}
-              className="group relative bg-[#EF7822] text-white px-14 py-5 rounded-full font-black text-2xl shadow-[0_20px_40px_rgba(239,120,34,0.35)] hover:shadow-[0_25px_50px_rgba(239,120,34,0.45)] hover:-translate-y-2 transition-all duration-300 flex items-center justify-center gap-3 mx-auto"
-            >
-              Get Started
-              <ArrowRight className="w-7 h-7 group-hover:translate-x-2 transition-transform" />
-              
-              {/* Animated highlight beam */}
-              <div className="absolute inset-0 w-full h-full bg-white/10 rounded-full scale-x-0 group-hover:scale-x-100 transition-transform origin-left duration-500"></div>
-            </button>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <button 
+                onClick={() => navigate('/login')}
+                className="group relative bg-[#EF7822] text-white px-14 py-5 rounded-full font-black text-2xl shadow-[0_20px_40px_rgba(239,120,34,0.35)] hover:shadow-[0_25px_50px_rgba(239,120,34,0.45)] hover:-translate-y-2 transition-all duration-300 flex items-center justify-center gap-3"
+              >
+                Get Started
+                <ArrowRight className="w-7 h-7 group-hover:translate-x-2 transition-transform" />
+                
+                {/* Animated highlight beam */}
+                <div className="absolute inset-0 w-full h-full bg-white/10 rounded-full scale-x-0 group-hover:scale-x-100 transition-transform origin-left duration-500"></div>
+              </button>
+
+              <button
+                onClick={() => navigate('/demo')}
+                className="group flex items-center justify-center gap-3 bg-white/70 text-[#689f38] border-2 border-[#A0C878] px-8 py-4 rounded-full font-black text-lg shadow-[0_10px_30px_rgba(160,200,120,0.25)] hover:bg-[#A0C878] hover:text-white hover:-translate-y-1 transition-all duration-300"
+              >
+                <Sparkles className="w-5 h-5" />
+                Try AI Menu Demo
+              </button>
+            </div>
           </div>
         </FadeContent>
       </div>

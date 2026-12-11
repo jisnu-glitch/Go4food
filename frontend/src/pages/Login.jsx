@@ -117,6 +117,12 @@ const Login = () => {
                 </p>
               </div>
 
+              <div className="text-center pt-3 border-t border-[#FAF6E9]">
+                <Link to="/demo" className="text-sm text-[#689f38] font-bold hover:underline underline-offset-4 transition-all">
+                  Try the AI menu demo without signing in →
+                </Link>
+              </div>
+
             </form>
           </div>
         </FadeContent>

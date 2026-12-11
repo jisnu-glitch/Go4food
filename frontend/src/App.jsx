@@ -8,12 +8,14 @@ import Cart from "./pages/Cart";
 import Orders from "./pages/Orders";
 import AdminDashboard from "./pages/AdminDashboard";
 import MainPage from "./pages/MainPage"
+import DemoMenuImport from "./pages/DemoMenuImport";
 
 function App() {
   return (
     <Router>
       <Routes>
         <Route path="/" element={<MainPage />} />
+        <Route path="/demo" element={<DemoMenuImport />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/home" element={<UserRoute><Home /></UserRoute>} />

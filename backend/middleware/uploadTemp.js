@@ -1,9 +1,13 @@
 const multer = require("multer");
 const path = require("path");
+const fs = require("fs");
 
 const getTempDir = () => {
     return process.env.VERCEL ? "/tmp" : path.join(__dirname, "..", "temp_uploads");
 };
+
+// Make sure the upload directory exists before multer writes to it.
+fs.mkdirSync(getTempDir(), { recursive: true });
 
 const storage = multer.diskStorage({
     destination: function (req, file, cb) {

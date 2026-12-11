@@ -15,6 +15,33 @@ Go4food is a premium, full-stack food ordering application built with the MERN s
 - **Image Management**: Integrated with Cloudinary for efficient food image preservation and delivery.
 - **Modern UI/UX**: Built with Tailwind CSS 4.0 and Framer Motion for a fluid, professional experience.
 - **Fully Responsive**: Optimized for all screen sizes, from mobile devices to large desktops.
+- **Public AI Menu Demo**: Visitors can try the AI menu digitization pipeline without an account.
+
+---
+
+## Demo Mode
+
+The public demo at `/demo` lets visitors upload a menu image (JPG/PNG/WEBP) or PDF and run
+the same AI extraction pipeline used by the admin menu import — no login required.
+
+- **Isolated data**: demo sessions are stored in their own `DemoMenuImport` collection and
+  never write to `FoodItem` or the admin `MenuImport` collection.
+- **Automatic cleanup**: sessions expire via a 24-hour MongoDB TTL index. Visitors can also
+  discard a session, which removes the temporary upload.
+- **Extraction only**: the demo does not generate images, confirm imports, or touch live menu data.
+- **Abuse protection**: public endpoints are rate limited per IP through
+  `DEMO_RATE_LIMIT_MAX` / `DEMO_RATE_LIMIT_WINDOW_MS`, and extractions are capped by
+  `DEMO_MAX_PAGES` / `DEMO_MAX_ITEMS`.
+
+Public endpoints:
+
+```text
+POST   /api/demo/menu-import/upload        # multipart field: menuFile
+POST   /api/demo/menu-import/:id/extract   # run AI extraction
+DELETE /api/demo/menu-import/:id           # discard the demo session + temp file
+```
+
+Existing admin routes under `/api/menu-import` still require authentication and are unchanged.
 
 ---
 
@@ -75,6 +102,15 @@ go4food: https://go4food.vercel.app
      CLOUDINARY_CLOUD_NAME=your_cloud_name
      CLOUDINARY_API_KEY=your_api_key
      CLOUDINARY_API_SECRET=your_api_secret
+     OPENROUTER_API_KEY=your_openrouter_key
+     OPENROUTER_VISION_MODEL=openai/gpt-4o-mini
+
+     # Optional: public demo tuning (all have sensible defaults)
+     DEMO_RATE_LIMIT_MAX=5
+     DEMO_RATE_LIMIT_WINDOW_MS=3600000
+     DEMO_MAX_PAGES=5
+     DEMO_MAX_ITEMS=100
+     DEMO_PDF_ENGINE=cloudflare-ai
      ```
    - Start the development server:
      ```bash
