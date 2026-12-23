@@ -1,182 +1,137 @@
-# Go4food
 
-Go4food is a premium, full-stack food ordering application built with the MERN stack. It features a minimalist, responsive design with smooth animations and a robust backend for managing food items, orders, and user authentication.
+  
+# Go4Food
 
-> **Note**: This project is optimized for modern web standards and follows a clean, component-based architecture.
+A full-stack food ordering platform with **AI Smart Menu Import**: upload a photo or PDF of a restaurant menu, review the extracted dishes, and import them into the catalogue.
 
----
+**Live demo:** https://go4food.vercel.app
 
-## Features
+## AI Smart Menu Import
 
-- **Secure Authentication**: User registration and login using JWT and Bcryptjs.
-- **Admin Dashboard**: Comprehensive management interface for adding, editing, and deleting food items.
-- **Dynamic Cart**: Real-time cart management with integrated price calculations.
-- **Order Tracking**: Seamless order placement and status monitoring.
-- **Image Management**: Integrated with Cloudinary for efficient food image preservation and delivery.
-- **Modern UI/UX**: Built with Tailwind CSS 4.0 and Framer Motion for a fluid, professional experience.
-- **Fully Responsive**: Optimized for all screen sizes, from mobile devices to large desktops.
-- **Public AI Menu Demo**: Visitors can try the AI menu digitization pipeline without an account.
+Typing a long paper menu into a system is slow and error-prone. This feature automates the first draft and keeps the admin in control of what gets saved.
 
----
-
-## Demo Mode
-
-The public demo at `/demo` lets visitors upload a menu image (JPG/PNG/WEBP) or PDF and run
-the same AI extraction pipeline used by the admin menu import — no login required.
-
-- **Isolated data**: demo sessions are stored in their own `DemoMenuImport` collection and
-  never write to `FoodItem` or the admin `MenuImport` collection.
-- **Automatic cleanup**: sessions expire via a 24-hour MongoDB TTL index. Visitors can also
-  discard a session, which removes the temporary upload.
-- **Extraction + AI images**: visitors can extract menu items and generate AI food images for
-  them, but generated images are previews only — nothing is imported into the live menu.
-- **Abuse protection**: public endpoints are rate limited per IP through
-  `DEMO_RATE_LIMIT_MAX` / `DEMO_RATE_LIMIT_WINDOW_MS`, extractions are capped by
-  `DEMO_MAX_PAGES` / `DEMO_MAX_ITEMS`, and image generation is capped by `DEMO_MAX_IMAGES`.
-
-> Image generation uses the same Pollinations + Cloudinary pipeline as the admin import, so
-> `CLOUDINARY_*` must be configured for it to work. The free Pollinations tier can be slow and
-> rate limited.
-
-Public endpoints:
-
-```text
-POST   /api/demo/menu-import/upload                              # multipart field: menuFile
-POST   /api/demo/menu-import/:id/extract                         # run AI extraction
-POST   /api/demo/menu-import/:id/items/:itemIndex/generate-image # generate/regenerate one AI image
-DELETE /api/demo/menu-import/:id                                 # discard the demo session + temp file
+```mermaid
+flowchart LR
+    A[Menu photo or PDF] --> B[GPT-4o-mini extraction]
+    B --> C[Dish image generation]
+    C --> D[Cloudinary]
+    D --> E[Admin review]
+    E --> F[(MongoDB)]
 ```
 
-Existing admin routes under `/api/menu-import` still require authentication and are unchanged.
+1. **Upload:** The admin uploads a PNG, JPG, WEBP or PDF menu, handled by Multer.
+2. **Extraction:** GPT-4o-mini (via OpenRouter) returns structured JSON with name, price, category and description. It writes a short description when one is missing.
+3. **Image generation:** A food photography prompt is built for each dish and sent to Pollinations AI.
+4. **Storage:** Generated images are hosted on Cloudinary.
+5. **Human review:** The admin edits items or regenerates individual images.
+6. **Import:** Approved items are saved in a Mongoose transaction, with a choice to skip or overwrite duplicates.
 
----
+## Engineering Decisions
 
-## Live Demo
+- **Human in the loop:** AI output can be wrong, so nothing is imported without admin approval.
+- **All-or-nothing imports:** A transaction rolls back the whole batch if a write fails.
+- **Read-only filesystem:** On Vercel, temporary uploads are written to `/tmp`.
+- **Connection reuse:** The MongoDB connection is checked and reused across serverless invocations.
 
-go4food: https://go4food.vercel.app  
+## Other Features
 
-
----
+- **Customers:** Sign up and log in, browse dishes by category, manage the cart, place orders and view order history.
+- **Admins:** Add, edit and delete food items.
+- **Security:** JWT authentication, bcryptjs password hashing and role-based admin routes.
+- **Interface:** Responsive design with Tailwind CSS and Framer Motion.
 
 ## Tech Stack
 
-### Frontend
-- **Framework**: React 19 (Vite)
-- **Styling**: Tailwind CSS 4.0
-- **Animations**: Framer Motion
-- **Icons**: Lucide React
-- **Notifications**: React Hot Toast
-- **State Management**: React Context API
-- **Routing**: React Router 7
-
-### Backend
-- **Runtime**: Node.js
-- **Framework**: Express 5 (Alpha)
-- **Database**: MongoDB (Mongoose)
-- **Authentication**: JWT & Bcryptjs
-- **File Uploads**: Multer & Cloudinary
-- **Deployment Support**: Vercel ready
-
----
+| Layer | Technologies |
+|---|---|
+| Frontend | React 19 (Vite), Tailwind CSS 4, Framer Motion, React Router 7, Context API |
+| Backend | Node.js, Express 5, Multer |
+| Database | MongoDB Atlas, Mongoose |
+| AI | GPT-4o-mini (OpenRouter), Pollinations AI |
+| Media and hosting | Cloudinary, Vercel |
 
 ## Getting Started
 
 ### Prerequisites
-- Node.js (v18 or higher)
-- MongoDB account (Atlas)
-- Cloudinary account for media storage
 
-### Setup Instructions
+- Node.js (a version supported by your Vite release)
+- MongoDB Atlas account
+- Cloudinary account
+- OpenRouter API key
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/jisnu-glitch/Go4food.git
-   cd Go4food
-   ```
+### Installation
 
-2. **Backend Configuration**
-   - Navigate to the `backend` directory:
-     ```bash
-     cd backend
-     npm install
-     ```
-   - Create a `.env` file in the `backend` folder with the following variables:
-     ```env
-     PORT=5000
-     MONGO_URI=your_mongodb_connection_string
-     JWT_SECRET=your_jwt_secret
-     CLOUDINARY_CLOUD_NAME=your_cloud_name
-     CLOUDINARY_API_KEY=your_api_key
-     CLOUDINARY_API_SECRET=your_api_secret
-     OPENROUTER_API_KEY=your_openrouter_key
-     OPENROUTER_VISION_MODEL=openai/gpt-4o-mini
+```bash
+git clone https://github.com/jisnu-glitch/Go4food.git
+cd Go4food
+```
 
-     # Optional: public demo tuning (all have sensible defaults)
-     DEMO_RATE_LIMIT_MAX=5
-     DEMO_RATE_LIMIT_WINDOW_MS=3600000
-     DEMO_IMAGE_RATE_LIMIT_MAX=20
-     DEMO_MAX_PAGES=5
-     DEMO_MAX_ITEMS=100
-     DEMO_MAX_IMAGES=10
-     DEMO_PDF_ENGINE=cloudflare-ai
-     ```
-   - Start the development server:
-     ```bash
-     npm run dev
-     ```
+### Backend
 
-3. **Frontend Configuration**
-   - Open a separate terminal and navigate to the `frontend` directory:
-     ```bash
-     cd frontend
-     npm install
-     ```
-   - Create a `.env` file in the `frontend` folder:
-     ```env
-     VITE_API_URL=http://localhost:5000/api
-     ```
-   - Start the Vite development server:
-     ```bash
-     npm run dev
-     ```
+```bash
+cd backend
+npm install
+```
 
----
+Create `backend/.env`:
+
+```env
+PORT=5000
+MONGO_URI=your_mongodb_connection_string
+JWT_SECRET=your_jwt_secret
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+OPENROUTER_API_KEY=your_openrouter_key
+```
+
+```bash
+npm run dev
+```
+
+### Frontend
+
+In a new terminal, from the project root:
+
+```bash
+cd frontend
+npm install
+```
+
+Create `frontend/.env`:
+
+```env
+VITE_API_URL=http://localhost:5000/api
+```
+
+```bash
+npm run dev
+```
 
 ## Project Structure
 
 ```text
 Go4food/
-├── backend/            # Express server and API logic
+├── backend/
 │   ├── config/         # Database and middleware configuration
 │   ├── controllers/    # Route controllers
-│   ├── models/         # Mongoose data models
-│   ├── routes/         # Express API routes
-│   └── server.js       # Main entry point
-├── frontend/           # React frontend application
+│   ├── models/         # Mongoose models
+│   ├── routes/         # API routes
+│   └── server.js       # Entry point
+├── frontend/
 │   ├── src/
 │   │   ├── components/ # Shared UI components
-│   │   ├── context/    # Application state management
-│   │   ├── pages/      # Top-level views
-│   │   └── services/   # Data fetching and API calls
+│   │   ├── context/    # State management
+│   │   ├── pages/      # Views
+│   │   └── services/   # API calls
 │   └── public/         # Static assets
 └── README.md
 ```
 
----
-
 ## License
 
-Distributed under the ISC License.
-
----
+ISC
 
 ## Maintainer
 
-**Jishnu**
-[GitHub Profile](https://github.com/jisnu-glitch)
-
----
-
-If you find this project useful, please consider giving it a star on GitHub.
-  
-
+[Jishnu](https://github.com/jisnu-glitch)
